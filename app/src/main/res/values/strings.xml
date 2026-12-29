@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Daily Discipline</string>
+    <string name="app_tagline">Habit &amp; Routine Tracker</string>
+    <string name="channel_habits_name">Habit Reminders</string>
+    <string name="channel_habits_desc">Scheduled reminders to complete your daily habits</string>
+    <string name="channel_routine_name">Routine Reminders</string>
+    <string name="channel_routine_desc">Daily schedule and time-block reminders</string>
+    <string name="channel_wellness_name">Wake-Up &amp; Bedtime</string>
+    <string name="channel_wellness_desc">Morning wake-up, meditation, and bedtime alerts</string>
+</resources>
