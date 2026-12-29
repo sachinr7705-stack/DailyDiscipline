@@ -22,8 +22,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK 35 & Licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+          SDKMGR="$(command -v sdkmanager || ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n 1 || true)"
+          if [ -n "$SDKMGR" ]; then
+            yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+            if [ ! -d "$SDK_ROOT/platforms/android-35" ] || [ ! -d "$SDK_ROOT/build-tools/35.0.0" ]; then
+              "$SDKMGR" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+            fi
+          fi
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
       - name: Set up Gradle 8.8
         uses: gradle/actions/setup-gradle@v4
@@ -31,7 +43,24 @@ jobs:
           gradle-version: '8.8'
 
       - name: Run unit tests & build Debug APK
-        run: gradle --no-daemon testDebugUnitTest assembleDebug
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug 2>&1 | tee gradle-build.log
+
+      - name: Publish failure tail to commit comment / summary
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f gradle-build.log ]; then
+            echo "### Gradle Build Failure Tail" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            TAIL="$(tail -n 100 gradle-build.log)"
+            gh api --method POST "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" \
+              -f body="Gradle build failed. Last 100 lines:\n\`\`\`\n${TAIL}\n\`\`\`" || true
+          fi
 
       - name: Upload Unit Test Report
         if: always()
